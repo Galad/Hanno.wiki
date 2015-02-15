@@ -8,10 +8,10 @@ Ok now that you are a Rx master, let's get started.
 Composition
 ===========
 
-Hanno does not make any assumption about how you compose your application. In this article I will use Unity as a [Dependency Injection](http://en.wikipedia.org/wiki/Dependency_injection) container, but you are free to use any container of your choice, and event no container at all.
+Hanno does not make any assumption about how you compose your application. We will use [Unity](https://msdn.microsoft.com/en-us/library/ff647202.aspx) as a [Dependency Injection](http://en.wikipedia.org/wiki/Dependency_injection) container, but you are free to use any container of your choice, and even no container at all.
 I also suggest to get familiar with the [Composition Root](http://blog.ploeh.dk/2011/07/28/CompositionRoot/) pattern if you are not.
 
-In this article we will compose what we need in order to navigate to an empty page, which will have a view model.
+We will compose what we need in order to navigate to an empty page, which will have a view model.
 
 ## Page and view model
 The app will have :
@@ -27,10 +27,15 @@ Hanno refers to pages with their names. Page names are mapped to a page in the c
     }
 
 ## Registering the view model in the DI container
-Since I use Unity, I will register my view model in the container.
+Since we use Unity, I will register my view model in the container.
 
     container.RegisterType<MainPageViewModel>();
 
+___
+_ViewModels inherit from `ViewModelBase`, which requires an instance of `IViewModelServices`. You need to either provide an empty implementation, or an instance of `ViewModelServices`, with all the required services._
+
+_This way of working may change in the future._
+___
 
 ## PageDefinitionRegistry
 Let's begin with composing the PageDefinitionRegistry. This class allow to page application pages to be mapped to views and viewmodels.
@@ -62,3 +67,28 @@ Now we can register the navigation service.
     container.RegisterType<IRequestNavigation, NavigationService>(new ContainerControlledLifetimeManager());
 
 Some explaination are needed here. The NavigationService class implements 2 interfaces : INavigationService and IRequestNavigation. IRequestNavigation allow us to trigger a navigation to another page and INavigationService handle the navigation state.
+
+**Displaying the first page
+Now we can display our first page.
+
+In the App.xaml.cs file, go to the `OnLaunched` method. Some code is already generated. Below the line `rootFrame = new Frame();` add the following code :
+
+    _unityContainer = new UnityContainer();
+    var compositionRoot = new CompositionRoot();
+    compositionRoot.Compose(_unityContainer);
+
+This will register all our services.
+
+Now look a little bit below for a code looking like :
+    
+    if (!rootFrame.Navigate(typeof(MainPage), e.Arguments)) 
+    {
+        throw new Exception("Failed to create initial page"); 
+    } 
+
+And replace it with :
+    
+    var nav = _unityContainer.Resolve<IRequestNavigation>();
+    nav.Navigate(CancellationToken.None, ApplicationPages.Main);
+
+Start the app, and observe that the first page is displayed.
